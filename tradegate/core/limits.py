@@ -182,3 +182,29 @@ def load_limits(path: str | Path) -> Limits:
     except OSError as e:
         raise LimitsError(f"limits file unreadable: {e}") from None
     return loads_limits(text)
+
+
+def limits_to_dict(limits: Limits) -> dict:
+    """JSON-shaped dict that ``parse_limits`` accepts (Decimals as strings)."""
+    return {
+        "version": 1,
+        "venues": sorted(limits.venues),
+        "denylist": {"venues": sorted(limits.denylist_venues), "symbols": sorted(limits.denylist_symbols)},
+        "max_order_notional": str(limits.max_order_notional),
+        "min_order_notional": str(limits.min_order_notional),
+        "max_position_pct": str(limits.max_position_pct),
+        "max_venue_exposure_pct": str(limits.max_venue_exposure_pct),
+        "cash_buffer_pct": str(limits.cash_buffer_pct),
+        "leverage_enabled": limits.leverage_enabled,
+        "max_order_leverage": str(limits.max_order_leverage),
+        "max_account_leverage": str(limits.max_account_leverage),
+        "slippage_band_bps": str(limits.slippage_band_bps),
+        "max_mark_age_s": limits.max_mark_age_s,
+        "limit_price_tolerance_bps": str(limits.limit_price_tolerance_bps),
+        "daily_order_count": {"per_strategy": limits.daily_order_count_per_strategy,
+                              "global": limits.daily_order_count_global},
+        "daily_realized_loss": str(limits.daily_realized_loss),
+        "dedupe_window_s": limits.dedupe_window_s,
+        "verdict_ttl_s": limits.verdict_ttl_s,
+        "ticket_ttl_s": {"default": limits.ticket_ttl_default_s, "per_venue": dict(limits.ticket_ttl_per_venue)},
+    }

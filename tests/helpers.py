@@ -82,3 +82,27 @@ def make_context(**overrides) -> dict:
     }
     base.update(overrides)
     return base
+
+
+def mandate_spec(**overrides) -> dict:
+    base = {
+        "mandate_id": "m1",
+        "expires_at": (T0 + timedelta(days=1)).isoformat(),
+        "venues": ["hyperliquid"],
+        "symbols": ["BTC-PERP", "ETH-PERP"],
+        "sides": ["buy", "sell"],
+        "max_order_notional": "1000",
+        "budget_notional": "2000",
+        "max_leverage": "1",
+        "reduce_only_only": False,
+        "strategy_ids": ["strat-a"],
+    }
+    base.update(overrides)
+    return base
+
+
+def check_one(gate, order=None, **kw):
+    """Run a single order through Gate.check and return (order, verdict)."""
+    order = order or make_order()
+    res = gate.check([order], kw.pop("ctx", None) or make_context(), kw.pop("limits", None) or make_limits(), **kw)
+    return order, res.verdicts[0], res

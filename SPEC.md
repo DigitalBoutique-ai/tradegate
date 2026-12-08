@@ -126,7 +126,7 @@ key, or holding any value of the wrong type or out of range (§2.3).
 
 | # | rule_id | Inputs | BLOCK message format(s) |
 |---|---|---|---|
-| 1 | `malformed` | order fields; `limits.venues`; `limits.limit_price_tolerance_bps`; simulated position (for reduce_only) | `BLOCK malformed: <field>: <problem>`. Problems include: `must be Decimal, got <type>`, `must be > 0`, `must be finite`, `more than 18 decimal places`, `limit order requires limit_price`, `market order must not have limit_price`, `unknown venue '<v>'`, `must be one of <set>`, `must be timezone-aware`, `notional <n> != quantity × limit_price <q×p> beyond <t> bps`, `reduce_only order would increase position`. |
+| 1 | `malformed` | order fields; `limits.venues`; `limits.limit_price_tolerance_bps`; simulated position (for reduce_only) | `BLOCK malformed: <field>: <problem>`. Problems include: `must be Decimal, got <type>`, `must be > 0`, `must be finite`, `more than 18 decimal places`, `limit order requires limit_price`, `market order must not have limit_price`, `unknown venue '<v>'`, `must be one of <set>`, `must be timezone-aware`, `notional <n> != quantity × limit_price <q×p> beyond <t> bps`, `reduce_only order would increase position`, `duplicate order id '<id>' in batch` (the second and later occurrences). |
 | 2 | `denylist` | `venue`, `symbol`; `limits.denylist.{venues,symbols}` | `BLOCK denylist: venue '<venue>' is on the denylist` · `BLOCK denylist: symbol '<SYMBOL>' is on the denylist` |
 | 3 | `duplicate` | fingerprint; `context.recent` (fingerprints authorized or placed, with timestamps); earlier PASS orders in this batch; `limits.dedupe_window_s` | `BLOCK duplicate: fingerprint <fp[:12]> already <status> at <iso_ts> (window <w>s)` · `BLOCK duplicate: fingerprint <fp[:12]> already passed earlier in this batch as order '<id>'` |
 | 4 | `leverage_requires_opt_in` | `leverage`; `limits.leverage_enabled` | `BLOCK leverage_requires_opt_in: leverage <lev> > 1 and leverage_enabled is false` |
@@ -245,7 +245,7 @@ fingerprint pinned at evaluation. "Refusal" means the operation returns
 |---|---|---|---|
 | — | `ACTIVE` | `mandate issue` | Validated per §5. `issued_at` is set to now by tradegate, never taken from the spec, and `budget_remaining` starts equal to `budget_notional`. |
 | `ACTIVE` | `ACTIVE` | consumption | Decrements `budget_remaining`. A refusal on budget does not change the state. |
-| `ACTIVE` | `EXHAUSTED` | `budget_remaining` falls below `min_order_notional` | Derived state. Every later consumption is refused. |
+| `ACTIVE` | `EXHAUSTED` | `budget_remaining ≤ 0` | Derived state. Any order larger than the remaining budget is refused even before the mandate reaches EXHAUSTED. A mandate has no access to the limits, so it cannot use `min_order_notional` as its threshold. |
 | `ACTIVE` / `EXHAUSTED` | `REVOKED` | `mandate revoke --reason` | **Terminal.** Sets `revoked_at` and is audited. Authorizations not yet emitted are refused at `emit_ticket`. |
 | `ACTIVE` / `EXHAUSTED` | `EXPIRED` | `now ≥ expires_at` | **Terminal.** Checked at both authorize and emit. |
 

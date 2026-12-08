@@ -475,9 +475,15 @@ def evaluate(orders: Iterable[Order], context: Any, limits: Any, *, now: datetim
             batch_fps={},
         )
         verdicts = []
+        seen_ids: set[str] = set()
         for o in orders:
             fp = try_fingerprint(o)
-            result = _evaluate_one(o, fp, sim, ctx, lim, now)
+            oid = _oid(o)
+            if oid in seen_ids:
+                result = _block("malformed", f"id: duplicate order id '{oid}' in batch")
+            else:
+                result = _evaluate_one(o, fp, sim, ctx, lim, now)
+            seen_ids.add(oid)
             if result is None:
                 verdicts.append(Verdict(o.id, fp, PASS, None, f"PASS: {len(PER_ORDER_RULES)} rules passed", now))
             else:
