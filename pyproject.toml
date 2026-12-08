@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tradegate"
+version = "0.1.0"
+description = "Order authorization and risk gate. Never places orders, never handles credentials."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest"]
+coverage = ["pytest-cov"]
+
+[project.scripts]
+tradegate = "tradegate.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["tradegate*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

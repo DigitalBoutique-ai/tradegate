@@ -1,0 +1,1 @@
+"""tradegate.core.mandate"""
