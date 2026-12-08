@@ -37,6 +37,7 @@ MATERIAL_MUTATIONS = [
     pytest.param("limit_price", {"limit_price": D("60000.5")}, id="limit_price"),
     pytest.param("leverage", {"leverage": D("2")}, id="leverage"),
     pytest.param("reduce_only", {"reduce_only": True}, id="reduce_only"),
+    pytest.param("time_in_force", {"time_in_force": "ioc"}, id="time_in_force"),
 ]
 
 
@@ -55,7 +56,6 @@ NON_MATERIAL_MUTATIONS = [
     pytest.param("id", {"id": "o-other"}, id="id"),
     pytest.param("proposed_at", {"proposed_at": T0 + timedelta(hours=3)}, id="proposed_at"),
     pytest.param("metadata", {"metadata": {"note": "anything"}}, id="metadata"),
-    pytest.param("time_in_force", {"time_in_force": "ioc"}, id="time_in_force"),
     pytest.param("strategy_id", {"strategy_id": "strat-b"}, id="strategy_id"),
 ]
 
@@ -126,8 +126,9 @@ def test_float_in_order_fails_fingerprint():
     [
         ({"venue": 7}, "venue: must be str"),
         ({"reduce_only": 1}, "reduce_only: must be bool"),
+        ({"time_in_force": None}, "time_in_force: must be str"),
     ],
-    ids=["venue-not-str", "reduce-only-not-bool"],
+    ids=["venue-not-str", "reduce-only-not-bool", "tif-not-str"],
 )
 def test_wrong_types_fail_fingerprint(change, match):
     with pytest.raises(FingerprintError, match=match):
@@ -141,6 +142,7 @@ def test_serialization_shape_is_fixed_and_length_prefixed():
     assert [ln.split(":", 1)[0] for ln in lines[1:]] == list(MATERIAL_FIELDS)
     assert "symbol:8:BTC-PERP" in lines
     assert "limit_price:24:60000.000000000000000000" in lines
+    assert lines[-1] == "time_in_force:3:gtc"
     assert text.endswith("\n")
 
 

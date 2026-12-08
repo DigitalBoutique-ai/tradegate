@@ -277,3 +277,12 @@ Work phase by phase. At the end of each phase print: what you built, what you
 tested, what you deliberately did not do, and any decision you made that the
 spec did not cover. Then continue — do not wait for approval between phases
 unless a gate fails or you hit a decision that changes the architecture.
+
+---
+
+## Corrections
+
+- **2026-12-08, Phase 1:** `time_in_force` is economically material. Add it to
+  the fingerprinted fields (after `reduce_only`). A `gtc`→`ioc` change after
+  authorization alters execution and must invalidate the binding. This closes
+  the FM-10 gap in SPEC.md.

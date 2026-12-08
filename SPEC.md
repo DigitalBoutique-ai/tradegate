@@ -30,7 +30,7 @@ credentials**. It has no exchange client, no signer, and no secret storage.
 | 8 | `limit_price` | `Decimal \| None` | **yes** | Required (finite, > 0) for `limit` orders. Must be `None` for `market` orders. |
 | 9 | `leverage` | `Decimal`, default `Decimal("1")` | **yes** | Must be ≥ 1. |
 | 10 | `reduce_only` | `bool` | **yes** | Must be a real `bool`, not a truthy value. |
-| 11 | `time_in_force` | `str`: `"gtc"` \| `"ioc"` \| `"fok"` | no | See failure mode FM-10. |
+| 11 | `time_in_force` | `str`: `"gtc"` \| `"ioc"` \| `"fok"` | **yes** | Exact lowercase literal. Fingerprinted by the Phase 1 correction (2026-12-08), because moving from `gtc` to `ioc` after authorization changes how the order executes. See FM-10. |
 | 12 | `strategy_id` | `str` | no | Non-empty. Bound to the authorization by order id, not by fingerprint (FM-10). |
 | 13 | `proposed_at` | `datetime` (timezone-aware) | no | Converted to UTC. A naive datetime is malformed. |
 | 14 | `metadata` | `dict` | no | Opaque to tradegate. Excluded from equality and hashing. |
@@ -58,6 +58,7 @@ notional:<len>:<value>\n
 limit_price:<len>:<value>\n
 leverage:<len>:<value>\n
 reduce_only:<len>:<value>\n
+time_in_force:<len>:<value>\n
 ```
 
 - **Field order** is fixed by the code above. It never comes from dict
@@ -75,6 +76,8 @@ reduce_only:<len>:<value>\n
 - `limit_price=None` is written as the literal `null`. It cannot collide with
   a Decimal, because Decimals always contain a `.`.
 - `reduce_only` is written as `true` or `false`.
+- `time_in_force` is written as its exact literal (`gtc`, `ioc` or `fok`), the same way `side` and `order_type` are.
+- The fingerprint format stays `tradegate-fp-v1`. No v1 fingerprint was ever persisted before `time_in_force` was added, so no version bump is needed.
 - Locale plays no part: Python's `format(d, "f")` ignores locale.
 
 ---
@@ -364,7 +367,7 @@ Each rejection returns a human-readable reason string.
 | FM-7 | **An ambiguous human approval**, such as "ok do them all", "yes but half", "yes 0.5" when the size is 0.05, or 👍. | The strictness of `parse_approval`. Every rejection branch is tested separately. |
 | FM-8 | **Numeric drift**: float rounding, or `1.5` vs `1.50` producing different or colliding fingerprints. | Decimal everywhere, the fixed 18-dp canonical form, quantization that traps `Inexact` instead of rounding, `malformed` for non-Decimal values, and the `grep "float("` gate. |
 | FM-9 | **The context is wrong or stale**: positions out of date, realized loss understated, equity inflated. tradegate sees no venue. | **No catcher for the values the caller supplies.** tradegate trusts the context. Partial mitigations: daily order counts are raised to the store's own ticket count, and stale *marks* are caught (FM-4). Equity, positions and realized PnL are **not verified**. This is a known gap. |
-| FM-10 | **A non-fingerprinted field drifts**: `time_in_force` (`gtc`→`ioc`) or `strategy_id` changes after authorization. | `strategy_id`: partially caught, because the authorization records `order_id` and `strategy_id` and `emit_ticket` checks `order_id` (and the verdict's `order_id`), but a frozen `Order` rebuilt with the same id and a new `strategy_id` would get through. `time_in_force`: **no catcher in v1**, because the build prompt excludes it from the fingerprint. The adapter executes whatever TIF the ticket's order carries. |
+| FM-10 | **An execution or attribution field drifts**: `time_in_force` (`gtc`→`ioc`) or `strategy_id` changes after authorization. | `time_in_force`: **caught.** It is fingerprinted (Phase 1 correction, 2026-12-08), so a changed TIF changes the fingerprint and `emit_ticket` refuses the ticket, exactly as in FM-1. `strategy_id`: **partially caught.** `emit_ticket` checks `order_id` against the verdict and the authorization, and the authorization records `strategy_id`, but a frozen `Order` rebuilt with the same id and a new `strategy_id` would still get through. |
 
 Further gaps, stated plainly rather than given invented catchers:
 - **Audit log rewritten wholesale.** Someone recomputes every hash and edits

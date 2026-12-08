@@ -2,8 +2,8 @@
 material fields. See SPEC.md §1.1.
 
 Material fields, in this fixed order: venue, symbol, side, order_type, quantity,
-notional, limit_price, leverage, reduce_only. Not id, proposed_at, metadata,
-time_in_force or strategy_id.
+notional, limit_price, leverage, reduce_only, time_in_force. Not id, proposed_at,
+metadata or strategy_id.
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ MATERIAL_FIELDS = (
     "limit_price",
     "leverage",
     "reduce_only",
+    "time_in_force",
 )
 
 
@@ -74,6 +75,7 @@ def canonical_fields(order: Any) -> list[tuple[str, str]]:
         ("limit_price", "null" if limit_price is None else canonical_decimal(limit_price, "limit_price")),
         ("leverage", canonical_decimal(order.leverage, "leverage")),
         ("reduce_only", "true" if reduce_only else "false"),
+        ("time_in_force", _canonical_str(order.time_in_force, "time_in_force", str)),
     ]
 
 
