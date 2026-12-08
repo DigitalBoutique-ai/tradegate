@@ -152,15 +152,16 @@ class StateStore:
         """Fingerprints authorized or ticketed within the window, newest status wins."""
         cutoff = now - timedelta(seconds=window_s)
         out: list[dict[str, Any]] = []
-        for a in self.read("authorizations").values():
-            at = datetime.fromisoformat(a["approved_at"])
-            if at >= cutoff:
-                out.append({"fingerprint": a["fingerprint"], "status": "authorized", "at": a["approved_at"]})
+        # Tickets first, so the duplicate rule reports the most advanced status.
         for t in self.tickets().values():
             status = "placed" if t.get("placed_at") else "ticketed"
             when = t.get("placed_at") or t["emitted_at"]
             if datetime.fromisoformat(when) >= cutoff:
                 out.append({"fingerprint": t["fingerprint"], "status": status, "at": when})
+        for a in self.read("authorizations").values():
+            at = datetime.fromisoformat(a["approved_at"])
+            if at >= cutoff:
+                out.append({"fingerprint": a["fingerprint"], "status": "authorized", "at": a["approved_at"]})
         return out
 
     def tickets_emitted_on(self, day: Any) -> dict[str, int]:

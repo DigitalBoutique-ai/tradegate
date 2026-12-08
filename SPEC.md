@@ -374,6 +374,7 @@ Further gaps, stated plainly rather than given invented catchers:
   `audit.head`. The chain plus the head file catches edits, insertions,
   deletions and tail truncation, but not a full consistent rewrite. That needs
   an external anchor, which is out of scope for v1.
+- **Mid-log tampering between verifications.** Every `append` checks the last record's hash and `audit.head`, and refuses to write if either is wrong. Verifying the whole chain on every write would cost O(n), so an edit to an older record is found only by `tradegate audit verify`. Consumers should run it on a schedule of 1 hour or longer and before reconciling.
 - **Wall-clock skew.** Every TTL trusts the host clock.
 - **Kill switch engaged by `touch`.** No audit record is written when the file
   appears, because no process is running then. The first refusal afterwards
@@ -426,3 +427,20 @@ Further gaps, stated plainly rather than given invented catchers:
     - `3`: refusal (approval rejected, mandate refused or emission refused)
     - `4`: kill switch engaged
     - `5`: audit chain broken
+15. **Duplicate order IDs within a batch** are BLOCKed as `malformed`. Each
+    verdict is stored under its order id, so a second order with the same id
+    would otherwise overwrite the first one's verdict.
+16. **Limits snapshot per batch.** `check` stores the limits it used with the
+    batch. `approve` emits under that snapshot, which is why it takes no
+    `--limits` flag, and an order is ticketed under exactly the limits that
+    passed it.
+17. **Tail-only integrity check on append.** See the "Mid-log tampering" gap
+    in §6. Any integrity failure on append stops all writes, and the CLI exits
+    with code 5.
+18. **Kill switch before mandate consumption.** When the switch is engaged,
+    the mandate flow refuses *before* `authorize_under_mandate`, so no budget
+    is burned during a halt. `approve` checks it before authorizing too.
+19. **perps-lab is wired through a reference consumer**
+    (`examples/perps_lab/consumer.py`), not by editing perps-lab. perps-lab is
+    a Phase 0 scaffold with no code, an undecided stack, and RULES that forbid
+    lane work before Phase 0. See INTEGRATION.md.

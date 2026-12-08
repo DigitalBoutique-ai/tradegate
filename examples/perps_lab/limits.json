@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "venues": ["hyperliquid"],
+  "denylist": {"venues": [], "symbols": []},
+  "max_order_notional": "5000",
+  "min_order_notional": "10",
+  "max_position_pct": "25",
+  "max_venue_exposure_pct": "60",
+  "cash_buffer_pct": "20",
+  "leverage_enabled": false,
+  "max_order_leverage": "3",
+  "max_account_leverage": "2",
+  "slippage_band_bps": "50",
+  "max_mark_age_s": 30,
+  "limit_price_tolerance_bps": "1",
+  "daily_order_count": {"per_strategy": 20, "global": 100},
+  "daily_realized_loss": "500",
+  "dedupe_window_s": 300,
+  "verdict_ttl_s": 120,
+  "ticket_ttl_s": {"default": 60, "per_venue": {}}
+}

@@ -1,0 +1,12 @@
+{
+  "mandate_id": "paper-1",
+  "expires_at": "REPLACE_WITH_ISO_TIMESTAMP_WITHIN_7_DAYS",
+  "venues": ["hyperliquid"],
+  "symbols": ["BTC-PERP", "ETH-PERP"],
+  "sides": ["buy", "sell"],
+  "max_order_notional": "1000",
+  "budget_notional": "5000",
+  "max_leverage": "1",
+  "reduce_only_only": false,
+  "strategy_ids": ["perps-lab-paper"]
+}
