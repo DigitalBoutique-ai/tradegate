@@ -1,0 +1,11 @@
+.venv
+.tradegate
+.pytest_cache
+.coverage
+tradegate.egg-info
+tests
+scripts
+examples
+BUILD_PROMPT.md
+**/__pycache__
+.env*

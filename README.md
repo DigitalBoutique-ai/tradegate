@@ -18,6 +18,13 @@ with one audited layer.
   consuming repos wire in.
 - **Core:** `tradegate/core/` uses the Python 3.11+ standard library only. You
   can audit it in one sitting.
+- **Live demo:** https://tradegate-two.vercel.app runs a batch through
+  tradegate in your browser. It is a thin wrapper (`api/check.py`,
+  `public/index.html`) and is not part of the package: every request gets a
+  throwaway state directory that is deleted before the response. Nothing
+  persists, no exchange is contacted, and tickets are placed with the dry-run
+  adapter only. `POST /api/check` takes `{orders, context, limits, mandate?}`;
+  `GET /api/check?sample=1` returns a template.
 
 ## The adapter boundary: read this before adding code
 
@@ -154,12 +161,18 @@ planned for Phase 7, behind the same interface.
 - **Repo:** https://github.com/DigitalBoutique-ai/tradegate (public)
 - **Origin machine:** AIs-Mac-Studio (2)
 - **Local path:** `/Users/aiserver/Code/tradegate`
-- **Deploy:** none. This is a Python library and CLI, installed into
-  consumers with `pip install -e`. Nothing is deployed to Vercel.
+- **Deploy:** the library and CLI are not deployed; consumers install them
+  with `pip install`. The live demo is on Vercel, team Digital Boutique
+  Projects (`digitalboutique`), project `tradegate`:
+  https://tradegate-two.vercel.app. It is git-linked, so a push to `main`
+  deploys production. The first production deploy was made with the CLI
+  (`vercel deploy --prod`). It needs no env vars, database or cron.
 - **Local-only setup:**
   - `.venv/`: a uv-managed Python 3.11.14 environment with `pytest` and
     `pytest-cov`.
   - `.tradegate/`: runtime state, gitignored.
-  - No environment variables, no Keychain items, no launchd jobs. tradegate
-    holds no credentials by design.
+  - `.vercel/` and `.env.local`: the Vercel CLI link and its short-lived
+    `VERCEL_OIDC_TOKEN`, both gitignored. The app itself reads no env vars.
+  - No Keychain items, no launchd jobs. tradegate holds no credentials by
+    design.
 - **Updated:** 2026-12-08, Claude Code (Opus 5.5), AIs-Mac-Studio (2)

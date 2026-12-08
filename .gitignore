@@ -9,3 +9,5 @@ build/
 dist/
 .tradegate/
 .DS_Store
+.vercel
+.env*

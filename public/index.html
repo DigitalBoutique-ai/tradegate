@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tradegate: live demo</title>
+<meta name="description" content="tradegate is an order authorization and risk gate. It never places orders and never handles credentials. Run a batch through it here.">
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1c1d1f; --muted: #62656b; --line: #dcdad3;
+    --accent: #0f766e; --pass: #15803d; --pass-bg: #e8f5ec; --block: #b91c1c; --block-bg: #fbeaea;
+    --warn: #a16207; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #141517; --panel: #1c1e21; --ink: #e8e6e1; --muted: #9a9ca1; --line: #2e3135;
+            --accent: #2dd4bf; --pass: #4ade80; --pass-bg: #132a1b; --block: #f87171; --block-bg: #2e1616;
+            --warn: #facc15; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  h1 span { color: var(--accent); }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0 0 10px; }
+  p.lede { max-width: 760px; color: var(--muted); margin: 0 0 6px; }
+  p.lede strong { color: var(--ink); }
+  .links { margin: 10px 0 28px; font-size: 14px; }
+  .links a { color: var(--accent); margin-right: 16px; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  textarea { width: 100%; height: 520px; resize: vertical; font: 12.5px/1.5 var(--mono); color: var(--ink);
+             background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; align-items: center; }
+  button { font: inherit; font-size: 14px; border-radius: 6px; padding: 7px 14px; cursor: pointer;
+           border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #0b1514; } }
+  button:disabled { opacity: 0.6; cursor: wait; }
+  .status { font-size: 13px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; }
+  td.mono, .mono { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+  .pill { display: inline-block; font: 600 11px/1 var(--mono); padding: 4px 7px; border-radius: 4px; }
+  .PASS { color: var(--pass); background: var(--pass-bg); }
+  .BLOCK { color: var(--block); background: var(--block-bg); }
+  .summary { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 14px; font-size: 14px; }
+  .summary b { font-family: var(--mono); }
+  section + section { margin-top: 18px; }
+  .empty { color: var(--muted); font-size: 13px; }
+  details { margin-top: 18px; }
+  summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  pre { font: 11.5px/1.45 var(--mono); background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+        padding: 10px; overflow: auto; max-height: 420px; }
+  .err { color: var(--block); font-family: var(--mono); font-size: 13px; white-space: pre-wrap; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+  footer code, p code { font-family: var(--mono); font-size: 12.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>trade<span>gate</span> live demo</h1>
+  <p class="lede"><strong>tradegate never places orders and never handles credentials.</strong>
+    It decides whether each proposed order is allowed, binds that decision to the exact order by fingerprint,
+    and emits a ticket that a separate adapter can execute.</p>
+  <p class="lede">Edit the batch, then run it. Each run gets a fresh, throwaway state directory: nothing is stored,
+    and no exchange is contacted. Tickets are "placed" with the dry-run adapter only.</p>
+  <div class="links">
+    <a href="https://github.com/DigitalBoutique-ai/tradegate">Source on GitHub</a>
+    <a href="https://github.com/DigitalBoutique-ai/tradegate/blob/main/SPEC.md">Spec: rules and failure modes</a>
+    <a href="/api/check?sample=1">API sample request</a>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Request: orders, context, limits, mandate</h2>
+      <textarea id="req" spellcheck="false" aria-label="Request JSON"></textarea>
+      <div class="bar">
+        <button class="primary" id="run">Run check</button>
+        <button id="reset">Reset sample</button>
+        <button id="nomandate">Remove mandate</button>
+        <span class="status" id="status"></span>
+      </div>
+      <p class="status">Decimals must be JSON strings (<code>"600"</code>, not <code>600</code>); a bare number
+        makes the order malformed. <code>"now"</code> in timestamps is filled in by the demo.</p>
+    </div>
+
+    <div class="panel" id="out">
+      <h2>Result</h2>
+      <p class="empty">Run the check to see verdicts, tickets and the audit chain.</p>
+    </div>
+  </div>
+
+  <footer>
+    <p>API: <code>POST /api/check</code> with <code>{"orders": [...], "context": {...}, "limits": {...}, "mandate": {...}}</code>.
+      <code>GET /api/check</code> runs the sample. With a mandate, PASS orders are authorized and ticketed;
+      without one they wait for interactive approval, which this demo doesn't offer.</p>
+    <p>tradegate is a Python library and CLI. This page is a thin wrapper around it for demonstration.
+      Digital Boutique, LLC.</p>
+  </footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let sample = null;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+async function loadSample() {
+  const r = await fetch("/api/check?sample=1");
+  sample = await r.json();
+  $("req").value = JSON.stringify(sample, null, 2);
+}
+
+function render(data, httpStatus) {
+  const out = $("out");
+  if (data.error) {
+    out.innerHTML = `<h2>Result</h2><p class="err">HTTP ${httpStatus}: ${esc(data.error)}</p>`;
+    return;
+  }
+  const res = data.result;
+  const rows = res.verdicts.map((v) => `
+    <tr><td class="mono">${esc(v.order_id)}</td>
+        <td><span class="pill ${esc(v.verdict)}">${esc(v.verdict)}</span></td>
+        <td class="mono">${esc(v.rule_id ?? "")}</td>
+        <td>${esc(v.message)}</td></tr>`).join("");
+  const tickets = res.tickets.length ? `<table><tr><th>Ticket</th><th>Order</th><th>Fingerprint</th><th>Expires</th></tr>${
+    res.tickets.map((t) => `<tr><td class="mono">${esc(t.ticket_id)}</td><td class="mono">${esc(t.order.id)}</td>
+      <td class="mono">${esc(t.fingerprint.slice(0, 16))}…</td><td class="mono">${esc(t.expires_at)}</td></tr>`).join("")}</table>`
+    : `<p class="empty">No tickets. ${res.pending_approval.length ? "PASS orders are waiting for interactive approval (add a mandate to authorize them)." : ""}</p>`;
+  const placements = data.dry_run_placements.length
+    ? `<table><tr><th>Ticket</th><th>Status</th></tr>${data.dry_run_placements.map((p) =>
+        `<tr><td class="mono">${esc(p.ticket_id)}</td><td class="mono">${esc(p.status ?? p.refused)}</td></tr>`).join("")}</table>`
+    : `<p class="empty">Nothing placed.</p>`;
+  const refusals = Object.entries(res.refusals || {});
+  out.innerHTML = `
+    <h2>Result</h2>
+    <div class="summary">
+      <span>Outcome <b>${esc(data.outcome)}</b></span>
+      <span>CLI exit code <b>${esc(data.cli_exit_code)}</b></span>
+      <span>Audit chain <b>${data.audit.ok ? "verified" : "BROKEN"}</b> (${esc(data.audit.records)} records)</span>
+    </div>
+    <section><h2>Verdicts</h2><table><tr><th>Order</th><th>Verdict</th><th>Rule</th><th>Message</th></tr>${rows}</table></section>
+    ${refusals.length ? `<section><h2>Refusals</h2><table>${refusals.map(([k, v]) => `<tr><td class="mono">${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table></section>` : ""}
+    <section><h2>Tickets</h2>${tickets}</section>
+    <section><h2>Dry-run placements</h2>${placements}</section>
+    <details><summary>Raw response</summary><pre>${esc(JSON.stringify(data, null, 2))}</pre></details>`;
+}
+
+async function run() {
+  let body;
+  try { JSON.parse($("req").value); body = $("req").value; }  // send the text as typed: the server parses numbers strictly
+  catch (e) { render({error: "request is not valid JSON: " + e.message}, "—"); return; }
+  $("run").disabled = true; $("status").textContent = "Running…";
+  try {
+    const r = await fetch("/api/check", {method: "POST", headers: {"Content-Type": "application/json"}, body});
+    render(await r.json(), r.status);
+    $("status").textContent = "";
+  } catch (e) {
+    $("status").textContent = "Request failed: " + e.message;
+  } finally {
+    $("run").disabled = false;
+  }
+}
+
+$("run").addEventListener("click", run);
+$("reset").addEventListener("click", () => { $("req").value = JSON.stringify(sample, null, 2); });
+$("nomandate").addEventListener("click", () => {
+  try { const j = JSON.parse($("req").value); delete j.mandate; $("req").value = JSON.stringify(j, null, 2); } catch {}
+});
+loadSample().then(run);
+</script>
+</body>
+</html>
