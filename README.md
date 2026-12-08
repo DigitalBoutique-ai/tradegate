@@ -151,7 +151,7 @@ planned for Phase 7, behind the same interface.
 
 ## Source & origin
 
-- **Repo:** https://github.com/DigitalBoutique-ai/tradegate (private)
+- **Repo:** https://github.com/DigitalBoutique-ai/tradegate (public)
 - **Origin machine:** AIs-Mac-Studio (2)
 - **Local path:** `/Users/aiserver/Code/tradegate`
 - **Deploy:** none. This is a Python library and CLI, installed into
