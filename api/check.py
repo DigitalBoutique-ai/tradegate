@@ -18,6 +18,7 @@ order whose mark is older than ``max_mark_age_s`` BLOCKs by design.
 
 from __future__ import annotations
 
+import copy
 import json
 import sys
 import tempfile
@@ -86,7 +87,7 @@ def sample_request() -> dict[str, Any]:
             "daily": {"date": "now", "order_counts": {}, "global_count": 0, "realized_pnl": "0"},
             "recent": [],
         },
-        "limits": SAMPLE_LIMITS,
+        "limits": copy.deepcopy(SAMPLE_LIMITS),
         "mandate": {
             "mandate_id": "demo-mandate",
             "venues": ["hyperliquid"],
@@ -193,6 +194,8 @@ class handler(BaseHTTPRequestHandler):  # Vercel's Python runtime looks for this
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.send_header("X-Robots-Tag", "noindex")
+        if status == 405:
+            self.send_header("Allow", "GET, POST, OPTIONS")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -205,13 +208,30 @@ class handler(BaseHTTPRequestHandler):  # Vercel's Python runtime looks for this
         self.end_headers()
 
     def do_GET(self) -> None:  # noqa: N802
-        qs = parse_qs(urlparse(self.path).query)
-        req = sample_request()
-        if qs.get("sample"):
-            self._send(200, req)
-            return
-        shown = json.loads(json.dumps(req))
-        self._send(200, {"request": shown, **run_demo(req)})
+        try:
+            qs = parse_qs(urlparse(self.path).query)
+            req = sample_request()
+            if qs.get("sample"):
+                self._send(200, req)
+                return
+            shown = copy.deepcopy(req)
+            self._send(200, {"request": shown, **run_demo(req)})
+        except Exception as e:  # never a traceback instead of JSON
+            self._send(500, {"error": f"internal error: {type(e).__name__}"})
+
+    def _method_not_allowed(self) -> None:
+        self._send(405, {"error": "method not allowed: use GET or POST"})
+
+    do_PUT = do_DELETE = do_PATCH = _method_not_allowed  # noqa: N815
+
+    def do_HEAD(self) -> None:  # noqa: N802
+        self.send_response(405)
+        self.send_header("Allow", "GET, POST, OPTIONS")
+        self.end_headers()
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        # Don't write request lines (client IPs, paths) to function logs.
+        return
 
     def do_POST(self) -> None:  # noqa: N802
         try:
@@ -226,8 +246,11 @@ class handler(BaseHTTPRequestHandler):  # Vercel's Python runtime looks for this
             return
         try:
             payload = loads_json(self.rfile.read(length).decode("utf-8"))
+        except RecursionError:
+            self._send(400, {"error": "invalid JSON: nested too deeply"})
+            return
         except (UnicodeDecodeError, ValueError) as e:
-            self._send(400, {"error": f"invalid JSON: {e}"})
+            self._send(400, {"error": f"invalid JSON: {str(e)[:200]}"})
             return
         try:
             self._send(200, run_demo(payload))

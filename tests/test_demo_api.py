@@ -122,3 +122,41 @@ def test_http_errors(server):
     assert _post(server, b"{not json")[0] == 400
     assert _post(server, b"x" * (demo.MAX_BODY_BYTES + 1))[0] == 413
     assert _post(server, json.dumps({"orders": "nope"}).encode())[0] == 400
+
+
+def _req(url, method, body=None):
+    try:
+        with urlopen(Request(url, data=body, method=method)) as r:
+            return r.status, r.headers, r.read()
+    except HTTPError as e:
+        return e.code, e.headers, e.read()
+
+
+def test_deeply_nested_json_is_400_not_a_crash(server):
+    body = ('{"orders":' + "[" * 30000 + "]" * 30000 + "}").encode()
+    status, out = _post(server, body)
+    assert status == 400 and "nested too deeply" in out["error"]
+    assert _post(server, json.dumps(demo.sample_request()).encode())[0] == 200  # still serving
+
+
+@pytest.mark.parametrize("method", ["PUT", "DELETE", "PATCH"])
+def test_other_methods_are_json_405(server, method):
+    status, headers, body = _req(server, method, b"{}")
+    assert status == 405 and json.loads(body)["error"].startswith("method not allowed")
+    assert headers["Allow"] == "GET, POST, OPTIONS"
+
+
+def test_sample_limits_are_not_shared_between_requests():
+    a = demo.sample_request()
+    a["limits"]["max_order_notional"] = "1"
+    assert demo.sample_request()["limits"]["max_order_notional"] == "5000"
+
+
+def test_page_has_no_inline_script_or_style_and_csp_is_strict():
+    root = Path(__file__).resolve().parents[1]
+    html = (root / "public" / "index.html").read_text()
+    assert "<script>" not in html and "<style>" not in html and " on" + "click=" not in html
+    headers = json.loads((root / "vercel.json").read_text())["headers"][0]["headers"]
+    csp = next(h["value"] for h in headers if h["key"] == "Content-Security-Policy")
+    assert "unsafe-inline" not in csp and "unsafe-eval" not in csp
+    assert "frame-ancestors 'none'" in csp and "default-src 'none'" in csp
