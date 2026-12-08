@@ -34,7 +34,8 @@ side instead:
 **Drop-in, once perps-lab's spec settles its stack and execution path:**
 
 1. Add tradegate as a dependency:
-   `pip install -e ~/Code/tradegate`, or a git URL once the remote exists.
+   `pip install -e ~/Code/tradegate`, or
+   `pip install git+https://github.com/DigitalBoutique-ai/tradegate`.
 2. Copy the shape of `consumer.run()` into perps-lab's execution lane.
    perps-lab's own adapter, which is paper-only per its RULES §3, implements
    `tradegate.adapters.base.Adapter`.
