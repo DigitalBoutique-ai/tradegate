@@ -160,7 +160,7 @@ planned for Phase 7, behind the same interface.
 
 - **Repo:** https://github.com/DigitalBoutique-ai/tradegate (public)
 - **Origin machine:** AIs-Mac-Studio (2)
-- **Local path:** `/Users/aiserver/Code/tradegate`
+- **Local path:** `~/Code/tradegate` (home-relative)
 - **Deploy:** the library and CLI are not deployed; consumers install them
   with `pip install`. The live demo is on Vercel, team Digital Boutique
   Projects (`digitalboutique`), project `tradegate`:
